@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="220dp" android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="#EE0B1016" android:padding="10dp">
+
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="BS MENU" android:textColor="#00FFA0"
+        android:textStyle="bold" android:textSize="16sp" />
+
+    <TextView android:id="@+id/tvFps" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="-- fps" android:textColor="#FFF" />
+
+    <Switch android:id="@+id/swFps" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="FPS sayacı" android:textColor="#FFF" />
+
+    <Button android:id="@+id/btnClose" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="Kapat" />
+</LinearLayout>
