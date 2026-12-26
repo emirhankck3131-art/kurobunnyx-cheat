@@ -9,6 +9,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -35,68 +36,101 @@ class OverlayService : Service() {
 
     private fun startFg() {
         val ch = "${packageName}.fg"
-        if (Build.VERSION.SDK_INT >= 26)
-            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
-                .createNotificationChannel(NotificationChannel(ch, "Menu", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(
+                NotificationChannel(ch, "Menu", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
         val n = NotificationCompat.Builder(this, ch)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("BS Menu çalışıyor")
-            .setOngoing(true).build()
+            .setContentTitle("BS Menu calisiyor")
+            .setOngoing(true)
+            .build()
         if (Build.VERSION.SDK_INT >= 34)
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(1, n)
+        else
+            startForeground(1, n)
     }
 
-    private fun lp(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(
-        w, h,
-        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        flags, PixelFormat.TRANSLUCENT
-    ).apply { gravity = Gravity.TOP or Gravity.START }
+    private fun lp(w: Int, h: Int, flags: Int): WindowManager.LayoutParams {
+        val p = WindowManager.LayoutParams(
+            w, h,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            flags, PixelFormat.TRANSLUCENT
+        )
+        p.gravity = Gravity.TOP or Gravity.START
+        return p
+    }
 
     private fun addFab() {
-        val v = layoutInflater.inflate(R.layout.overlay_fab, null)
-        val p = lp(WindowManager.LayoutParams.WRAP_CONTENT,
+        val inflater = LayoutInflater.from(this)
+        val v = inflater.inflate(R.layout.overlay_fab, null)
+        val p = lp(
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-        p.x = 40; p.y = 200
-        var dx = 0; var dy = 0
-        v.setOnTouchListener { _, e ->
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        )
+        p.x = 40
+        p.y = 200
+        var dx = 0
+        var dy = 0
+        v.setOnTouchListener { _: View, e: MotionEvent ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    dx = p.x - e.rawX.toInt(); dy = p.y - e.rawY.toInt(); true
+                    dx = p.x - e.rawX.toInt()
+                    dy = p.y - e.rawY.toInt()
+                    true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     p.x = e.rawX.toInt() + dx
                     p.y = e.rawY.toInt() + dy
-                    wm.updateViewLayout(v, p); true
+                    wm.updateViewLayout(v, p)
+                    true
                 }
                 else -> false
             }
         }
-        v.setOnClickListener { togglePanel() }
+        v.setOnClickListener { _: View -> togglePanel() }
         fab = v
         wm.addView(v, p)
     }
 
     private fun togglePanel() {
-        panel?.let { wm.removeView(it); panel = null; return }
-        val v = layoutInflater.inflate(R.layout.overlay_panel, null)
-        val p = lp(WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-        p.x = 40; p.y = 260
-        v.findViewById<TextView>(R.id.tvFps).also { fps = FpsMeter(it) }
-        v.findViewById<Switch>(R.id.swFps).setOnCheckedChangeListener { _, on ->
-            if (on) fps?.start() else fps?.stop()
+        val existing = panel
+        if (existing != null) {
+            wm.removeView(existing)
+            panel = null
+            return
         }
-        v.findViewById<Button>(R.id.btnClose).setOnClickListener { togglePanel() }
+        val inflater = LayoutInflater.from(this)
+        val v = inflater.inflate(R.layout.overlay_panel, null)
+        val p = lp(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        )
+        p.x = 40
+        p.y = 260
+
+        val tvFps = v.findViewById<TextView>(R.id.tvFps)
+        val meter = FpsMeter(tvFps)
+        fps = meter
+
+        v.findViewById<Switch>(R.id.swFps).setOnCheckedChangeListener { _: Switch, on: Boolean ->
+            if (on) meter.start() else meter.stop()
+        }
+        v.findViewById<Button>(R.id.btnClose).setOnClickListener { _: View -> togglePanel() }
+
         panel = v
         wm.addView(v, p)
     }
 
     override fun onDestroy() {
-        runCatching { fab?.let { wm.removeView(it) } }
-        runCatching { panel?.let { wm.removeView(it) } }
+        val f = fab
+        if (f != null) runCatching { wm.removeView(f) }
+        val pn = panel
+        if (pn != null) runCatching { wm.removeView(pn) }
         super.onDestroy()
     }
 }
