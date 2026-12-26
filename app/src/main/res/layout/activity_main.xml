@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="24dp">
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="BS MENU" android:textSize="30sp" android:textStyle="bold" />
+
+    <TextView android:id="@+id/tvStatus" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:paddingTop="12dp" android:paddingBottom="12dp"
+        android:text="Sırayla: 1) Overlay izni  2) Erişilebilirlik  3) Oyunu aç" />
+
+    <Button android:id="@+id/btnOverlay" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="1. Overlay izni ver" />
+
+    <Button android:id="@+id/btnA11y" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="2. Erişilebilirlik servisi" />
+
+    <Button android:id="@+id/btnPlay" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="3. Brawl Stars'ı aç" />
+</LinearLayout>
