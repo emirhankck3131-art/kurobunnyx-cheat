@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="52dp" android:layout_height="52dp"
+    android:background="#CC101820" android:gravity="center"
+    android:text="BS" android:textColor="#00FFA0"
+    android:textStyle="bold" android:textSize="16sp" />
