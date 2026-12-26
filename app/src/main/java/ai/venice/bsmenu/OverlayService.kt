@@ -75,9 +75,13 @@ class OverlayService : Service() {
         p.y = 200
         var dx = 0
         var dy = 0
-        v.setOnTouchListener { _: View, e: MotionEvent ->
+        var startX = 0
+        var startY = 0
+        v.setOnTouchListener { view: View, e: MotionEvent ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    startX = p.x
+                    startY = p.y
                     dx = p.x - e.rawX.toInt()
                     dy = p.y - e.rawY.toInt()
                     true
@@ -86,6 +90,13 @@ class OverlayService : Service() {
                     p.x = e.rawX.toInt() + dx
                     p.y = e.rawY.toInt() + dy
                     wm.updateViewLayout(v, p)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    // Cok az hareket ettiyse tiklama say
+                    if (Math.abs(p.x - startX) < 10 && Math.abs(p.y - startY) < 10) {
+                        view.performClick()
+                    }
                     true
                 }
                 else -> false
@@ -99,6 +110,8 @@ class OverlayService : Service() {
     private fun togglePanel() {
         val existing = panel
         if (existing != null) {
+            fps?.stop()
+            fps = null
             wm.removeView(existing)
             panel = null
             return
@@ -117,7 +130,7 @@ class OverlayService : Service() {
         val meter = FpsMeter(tvFps)
         fps = meter
 
-        v.findViewById<Switch>(R.id.swFps).setOnCheckedChangeListener { _: Switch, on: Boolean ->
+        v.findViewById<Switch>(R.id.swFps).setOnCheckedChangeListener { _, on ->
             if (on) meter.start() else meter.stop()
         }
         v.findViewById<Button>(R.id.btnClose).setOnClickListener { _: View -> togglePanel() }
@@ -127,6 +140,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        fps?.stop()
         val f = fab
         if (f != null) runCatching { wm.removeView(f) }
         val pn = panel
