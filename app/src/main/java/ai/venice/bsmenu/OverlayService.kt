@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -25,6 +26,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import kotlin.math.abs
 
 class OverlayService : Service() {
 
@@ -35,6 +37,7 @@ class OverlayService : Service() {
     private var calib: View? = null
     private var fps: FpsMeter? = null
 
+    private val tag = "OverlayService"
     private val ACC = Color.parseColor("#00FFA0")
     private val DIM = Color.parseColor("#8FA3B0")
     private val CARD = Color.parseColor("#F20B1016")
@@ -60,11 +63,16 @@ class OverlayService : Service() {
         addFab()
     }
 
-    override fun onStartCommand(i: Intent?, f: Int, id: Int): Int = START_STICKY
+    override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+        if (fab == null) {
+            runCatching { addFab() }
+        }
+        return START_STICKY
+    }
 
     private fun startFg() {
         val ch = "${packageName}.fg"
-        if (Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(
                 NotificationChannel(ch, "Menu", NotificationManager.IMPORTANCE_LOW)
@@ -75,28 +83,43 @@ class OverlayService : Service() {
             .setContentTitle("KURO MENU calisiyor")
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 34)
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(1, n)
+            }
+        } catch (e: Exception) {
+            Log.e(tag, "Foreground servis baslatilamadi", e)
             startForeground(1, n)
+        }
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
     private fun lp(w: Int, h: Int, flags: Int): WindowManager.LayoutParams {
-        val p = WindowManager.LayoutParams(
-            w, h,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            flags, PixelFormat.TRANSLUCENT
-        )
-        p.gravity = Gravity.TOP or Gravity.START
-        return p
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        return WindowManager.LayoutParams(w, h, type, flags, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
     }
 
     private fun screen(): Pair<Int, Int> {
-        val m = DisplayMetrics()
-        wm.defaultDisplay.getRealMetrics(m)
-        return m.widthPixels to m.heightPixels
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = wm.currentWindowMetrics.bounds
+            bounds.width() to bounds.height()
+        } else {
+            @Suppress("DEPRECATION")
+            val m = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealMetrics(m)
+            m.widthPixels to m.heightPixels
+        }
     }
 
     private fun rounded(fill: Int, edge: Int, radius: Int, stroke: Int): GradientDrawable =
@@ -110,7 +133,22 @@ class OverlayService : Service() {
 
     private fun fabBg() = rounded(Color.parseColor("#E60B1016"), ACC, 28, 2)
 
+    private fun safeRemoveView(view: View?) {
+        if (view == null) return
+        try {
+            if (view.isAttachedToWindow || view.parent != null) {
+                wm.removeViewImmediate(view)
+            }
+        } catch (e: Exception) {
+            try {
+                wm.removeView(view)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun addFab() {
+        safeRemoveView(fab)
         val v = TextView(this).apply {
             text = "K"
             setTextColor(ACC)
@@ -122,25 +160,43 @@ class OverlayService : Service() {
         val p = lp(dp(56), dp(56), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         p.x = dp(20)
         p.y = dp(120)
-        var dx = 0
-        var dy = 0
-        v.setOnTouchListener { _: View, e: MotionEvent ->
-            when (e.action) {
+
+        var startX = 0f
+        var startY = 0f
+        var offsetX = 0
+        var offsetY = 0
+        var moved = false
+
+        v.setOnTouchListener { view, e ->
+            when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    dx = p.x - e.rawX.toInt()
-                    dy = p.y - e.rawY.toInt()
+                    startX = e.rawX
+                    startY = e.rawY
+                    offsetX = p.x - e.rawX.toInt()
+                    offsetY = p.y - e.rawY.toInt()
+                    moved = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    p.x = e.rawX.toInt() + dx
-                    p.y = e.rawY.toInt() + dy
-                    wm.updateViewLayout(v, p)
+                    if (abs(e.rawX - startX) > dp(6) || abs(e.rawY - startY) > dp(6)) {
+                        moved = true
+                    }
+                    val (sw, sh) = screen()
+                    p.x = (e.rawX.toInt() + offsetX).coerceIn(0, maxOf(0, sw - dp(56)))
+                    p.y = (e.rawY.toInt() + offsetY).coerceIn(0, maxOf(0, sh - dp(56)))
+                    runCatching { wm.updateViewLayout(view, p) }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        view.performClick()
+                    }
                     true
                 }
                 else -> false
             }
         }
-        v.setOnClickListener { _: View -> togglePanel() }
+        v.setOnClickListener { togglePanel() }
         fab = v
         wm.addView(v, p)
     }
@@ -148,146 +204,214 @@ class OverlayService : Service() {
     private fun togglePanel() {
         val ex = panel
         if (ex != null) {
-            wm.removeView(ex)
+            safeRemoveView(ex)
             panel = null
             return
         }
-        runCatching { buildPanel() }
-            .onFailure { Toast.makeText(this, "Panel hatasi: ${it.message}", Toast.LENGTH_LONG).show() }
+        try {
+            buildPanel()
+        } catch (e: Exception) {
+            Log.e(tag, "Panel acilirken hata olustu", e)
+            safeRemoveView(panel)
+            panel = null
+            Toast.makeText(this, "Panel hatasi: ${e.localizedMessage ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun label(parent: LinearLayout, text: String, color: Int, size: Float, bold: Boolean) {
-        val t = TextView(this)
-        t.text = text
-        t.setTextColor(color)
-        t.textSize = size
-        if (bold) t.typeface = Typeface.DEFAULT_BOLD
-        t.setPadding(0, dp(8), 0, dp(2))
-        parent.addView(t)
+        val t = TextView(this).apply {
+            this.text = text
+            setTextColor(color)
+            textSize = size
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(8), 0, dp(2))
+        }
+        parent.addView(t, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
     }
 
     private fun switchRow(parent: LinearLayout, text: String, key: String, change: (Boolean) -> Unit) {
-        val s = Switch(this)
-        s.text = text
-        s.textSize = 13f
-        s.setTextColor(Color.WHITE)
-        s.isChecked = Macros.isOn(key)
-        s.setOnCheckedChangeListener { _, b -> change(b) }
-        parent.addView(s)
+        val s = Switch(this).apply {
+            this.text = text
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            isChecked = runCatching { Macros.isOn(key) }.getOrDefault(false)
+            setOnCheckedChangeListener { _, b -> runCatching { change(b) } }
+        }
+        parent.addView(s, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(2); bottomMargin = dp(2) })
     }
 
     private fun seekRow(parent: LinearLayout, name: String, key: String, def: Float, max: Int) {
-        val lab = TextView(this)
-        lab.setTextColor(DIM)
-        lab.textSize = 11f
-        parent.addView(lab)
-        val sb = SeekBar(this)
-        sb.max = max
-        sb.progress = prefs.f(key, def).toInt().coerceIn(0, max)
-        lab.text = "$name: ${sb.progress}"
-        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, x: Int, fromUser: Boolean) {
-                if (fromUser) {
-                    prefs.set(key, x.toFloat())
-                    lab.text = "$name: $x"
+        val lab = TextView(this).apply {
+            setTextColor(DIM)
+            textSize = 11f
+        }
+        parent.addView(lab, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
+        val initial = runCatching { prefs.f(key, def).toInt() }.getOrDefault(def.toInt()).coerceIn(0, max)
+        lab.text = "$name: $initial"
+
+        val sb = SeekBar(this).apply {
+            this.max = max
+            progress = initial
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, x: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        runCatching { prefs.set(key, x.toFloat()) }
+                        lab.text = "$name: $x"
+                    }
                 }
-            }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
-        parent.addView(sb)
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        parent.addView(sb, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(4) })
     }
 
     private fun smallButton(parent: LinearLayout, text: String, onClick: () -> Unit): Button {
-        val b = Button(this)
-        b.text = text
-        b.textSize = 10f
-        b.isAllCaps = false
-        b.setTextColor(Color.WHITE)
-        b.background = btnBg()
-        b.setPadding(0, 0, 0, 0)
-        b.setOnClickListener { onClick() }
+        val b = Button(this).apply {
+            this.text = text
+            textSize = 10f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = btnBg()
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { runCatching { onClick() } }
+        }
         parent.addView(b, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
-            leftMargin = dp(2); rightMargin = dp(2)
+            leftMargin = dp(2)
+            rightMargin = dp(2)
         })
         return b
     }
 
     private fun wideButton(parent: LinearLayout, text: String, color: Int, onClick: () -> Unit) {
-        val b = Button(this)
-        b.text = text
-        b.textSize = 12f
-        b.isAllCaps = false
-        b.setTextColor(color)
-        b.background = btnBg()
-        b.setPadding(0, 0, 0, 0)
-        b.setOnClickListener { onClick() }
+        val b = Button(this).apply {
+            this.text = text
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(color)
+            background = btnBg()
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener { runCatching { onClick() } }
+        }
         parent.addView(b, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(38)
-        ).apply { topMargin = dp(4); bottomMargin = dp(4) })
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(38)
+        ).apply {
+            topMargin = dp(4)
+            bottomMargin = dp(4)
+        })
     }
 
     private fun buildPanel() {
+        safeRemoveView(panel)
+        panel = null
+
         val (sw, sh) = screen()
-        val width = dp(268)
-        val height = minOf(sh - dp(150), dp(430))
+        val width = minOf(dp(268), maxOf(dp(200), sw - dp(32)))
+        val maxHeight = maxOf(dp(240), sh - dp(150))
+        val height = minOf(maxHeight, dp(430))
 
-        val scroller = ScrollView(this)
-        scroller.background = rounded(CARD, EDGE, 16, 1)
-        scroller.setPadding(dp(12), dp(12), dp(12), dp(12))
+        val scroller = ScrollView(this).apply {
+            background = rounded(CARD, EDGE, 16, 1)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            isFillViewport = true
+        }
 
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        scroller.addView(root)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scroller.addView(root, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        ))
 
-        // header
-        val header = LinearLayout(this)
-        header.orientation = LinearLayout.HORIZONTAL
-        header.gravity = Gravity.CENTER_VERTICAL
+        // Header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val logo = TextView(this).apply {
-            text = "K"; setTextColor(ACC); textSize = 18f; typeface = Typeface.DEFAULT_BOLD
+            text = "K"
+            setTextColor(ACC)
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
         }
         val title = TextView(this).apply {
-            text = "KURO MENU"; setTextColor(ACC); textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD; setPadding(dp(8), 0, 0, 0)
+            text = "KURO MENU"
+            setTextColor(ACC)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(8), 0, 0, 0)
         }
         val close = Button(this).apply {
-            text = "X"; textSize = 12f; isAllCaps = false; setTextColor(ACC)
-            background = btnBg(); setPadding(0, 0, 0, 0)
-            setOnClickListener { _: View -> togglePanel() }
+            text = "X"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(ACC)
+            background = btnBg()
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { togglePanel() }
         }
         header.addView(logo)
         header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(close, LinearLayout.LayoutParams(dp(44), dp(34)))
-        root.addView(header)
+        root.addView(header, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         label(root, "PERFORMANS", ACC, 11f, true)
-        val fpsRow = LinearLayout(this)
-        fpsRow.orientation = LinearLayout.HORIZONTAL
-        fpsRow.gravity = Gravity.CENTER_VERTICAL
+        val fpsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val fpsTv = TextView(this).apply {
-            text = "-- fps"; setTextColor(ACC); textSize = 13f
+            text = "-- fps"
+            setTextColor(ACC)
+            textSize = 13f
         }
         val meter = FpsMeter(fpsTv)
         fps = meter
         val fpsSw = Switch(this).apply {
-            text = "FPS sayaci"; textSize = 13f; setTextColor(Color.WHITE)
-            setOnCheckedChangeListener { _, on -> if (on) meter.start() else meter.stop() }
+            text = "FPS sayaci"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setOnCheckedChangeListener { _, on ->
+                runCatching { if (on) meter.start() else meter.stop() }
+            }
         }
         fpsRow.addView(fpsSw, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         fpsRow.addView(fpsTv)
-        root.addView(fpsRow)
+        root.addView(fpsRow, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         label(root, "AIMBOT", ACC, 11f, true)
         switchRow(root, "Aimbot (sweep lock)", "aim") { on ->
-            if (on) { Macros.startAim() } else Macros.stop("aim")
+            if (on) Macros.startAim() else Macros.stop("aim")
         }
-        val aimPresets = LinearLayout(this)
-        aimPresets.orientation = LinearLayout.HORIZONTAL
+        val aimPresets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         smallButton(aimPresets, "Keskin") { Macros.preset("sniper") }
         smallButton(aimPresets, "Orta") { Macros.preset("mid") }
         smallButton(aimPresets, "Yakin") { Macros.preset("melee") }
-        root.addView(aimPresets)
+        root.addView(aimPresets, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
         seekRow(root, "Koni", "aimCone", 12f, 90)
         seekRow(root, "Uzunluk", "aimLen", 10f, 20)
         seekRow(root, "Atis araligi", "aimInterval", 380f, 900)
@@ -297,11 +421,13 @@ class OverlayService : Service() {
         switchRow(root, "Dodge (juke)", "dodge") { on ->
             if (on) Macros.startDodge() else Macros.stop("dodge")
         }
-        val dodgePresets = LinearLayout(this)
-        dodgePresets.orientation = LinearLayout.HORIZONTAL
+        val dodgePresets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         smallButton(dodgePresets, "Yumusak") { Macros.preset("soft") }
         smallButton(dodgePresets, "Sert") { Macros.preset("hard") }
-        root.addView(dodgePresets)
+        root.addView(dodgePresets, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
         seekRow(root, "Genlik", "dodgeAmp", 11f, 25)
         seekRow(root, "Aralik", "dodgeInterval", 130f, 300)
 
@@ -313,37 +439,50 @@ class OverlayService : Service() {
 
         label(root, "ARACLAR", ACC, 11f, true)
         val calibTv = TextView(this).apply {
-            text = if (prefs.has("atk")) "Kalibrasyon: yapildi" else "Kalibrasyon: yapilmadi"
-            setTextColor(DIM); textSize = 11f
+            text = if (runCatching { prefs.has("atk") }.getOrDefault(false)) {
+                "Kalibrasyon: yapildi"
+            } else {
+                "Kalibrasyon: yapilmadi"
+            }
+            setTextColor(DIM)
+            textSize = 11f
         }
-        root.addView(calibTv)
+        root.addView(calibTv, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
         wideButton(root, "Kalibrasyonu baslat", Color.WHITE) { startCalibration(calibTv) }
-        val testRow = LinearLayout(this)
-        testRow.orientation = LinearLayout.HORIZONTAL
+
+        val testRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         smallButton(testRow, "Atis") { testTap("atk") }
         smallButton(testRow, "Super") { testTap("sup") }
         smallButton(testRow, "Joystick") { testTap("joy") }
-        root.addView(testRow)
+        root.addView(testRow, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
         wideButton(root, "Hepsini durdur", RED) { Macros.stopAll() }
         wideButton(root, "KAPAT", ACC) { togglePanel() }
 
         val p = lp(width, height, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-        p.x = dp(20)
-        p.y = dp(80)
+        p.x = dp(20).coerceIn(0, maxOf(0, sw - width))
+        p.y = dp(80).coerceIn(0, maxOf(0, sh - height))
 
         var hx = 0
         var hy = 0
-        header.setOnTouchListener { _: View, e: MotionEvent ->
-            when (e.action) {
+        header.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     hx = p.x - e.rawX.toInt()
                     hy = p.y - e.rawY.toInt()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    p.x = (e.rawX.toInt() + hx).coerceIn(0, sw - width)
-                    p.y = (e.rawY.toInt() + hy).coerceIn(0, sh - height)
-                    wm.updateViewLayout(scroller, p)
+                    val (curW, curH) = screen()
+                    p.x = (e.rawX.toInt() + hx).coerceIn(0, maxOf(0, curW - width))
+                    p.y = (e.rawY.toInt() + hy).coerceIn(0, maxOf(0, curH - height))
+                    runCatching { wm.updateViewLayout(scroller, p) }
                     true
                 }
                 else -> false
@@ -372,7 +511,7 @@ class OverlayService : Service() {
     private fun startCalibration(tvStatus: TextView) {
         val old = calib
         if (old != null) {
-            wm.removeView(old)
+            safeRemoveView(old)
             calib = null
             return
         }
@@ -385,13 +524,14 @@ class OverlayService : Service() {
         }
         val catcher = object : View(this) {
             override fun onTouchEvent(e: MotionEvent): Boolean {
-                if (e.action != MotionEvent.ACTION_UP) return true
+                if (e.actionMasked != MotionEvent.ACTION_UP) return true
                 val (w, h) = screen()
-                prefs.save(STEPS[i].first, e.rawX / w, e.rawY / h)
+                if (w > 0 && h > 0 && i < STEPS.size) {
+                    prefs.save(STEPS[i].first, e.rawX / w, e.rawY / h)
+                }
                 i++
                 if (i >= STEPS.size) {
-                    val c = calib
-                    if (c != null) wm.removeView(c)
+                    safeRemoveView(calib)
                     calib = null
                     tvStatus.text = "Kalibrasyon: yapildi"
                     Toast.makeText(this@OverlayService, "Kalibrasyon kaydedildi", Toast.LENGTH_LONG).show()
@@ -409,19 +549,4 @@ class OverlayService : Service() {
         calib = frame
         wm.addView(frame, lp(
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        ))
-    }
-
-    override fun onDestroy() {
-        Macros.stopAll()
-        val f = fab
-        if (f != null) runCatching { wm.removeView(f) }
-        val pn = panel
-        if (pn != null) runCatching { wm.removeView(pn) }
-        val c = calib
-        if (c != null) runCatching { wm.removeView(c) }
-        super.onDestroy()
-    }
-}
+            WindowManager.LayoutParams.MATC
