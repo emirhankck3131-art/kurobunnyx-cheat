@@ -16,6 +16,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -43,10 +44,10 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        Macros.init(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         startFg()
         addFab()
-        Toast.makeText(this, "BS Menu servisi calisiyor", Toast.LENGTH_SHORT).show()
     }
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int = START_STICKY
@@ -61,7 +62,7 @@ class OverlayService : Service() {
         }
         val n = NotificationCompat.Builder(this, ch)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("BS Menu calisiyor")
+            .setContentTitle("KURO MENU calisiyor")
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 34)
@@ -93,8 +94,8 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         )
-        p.x = 40
-        p.y = 200
+        p.x = 30
+        p.y = 160
         var dx = 0
         var dy = 0
         v.setOnTouchListener { _: View, e: MotionEvent ->
@@ -125,32 +126,129 @@ class OverlayService : Service() {
             panel = null
             return
         }
+        runCatching { buildPanel() }
+            .onFailure { Toast.makeText(this, "Panel hatasi: ${it.message}", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun buildPanel() {
         val v = LayoutInflater.from(this).inflate(R.layout.overlay_panel, null)
         val p = lp(
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            420 * resources.displayMetrics.density.toInt(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         )
-        p.x = 40
-        p.y = 260
+        p.x = 30
+        p.y = 120
+
+        var hx = 0
+        var hy = 0
+        v.findViewById<View>(R.id.header)?.setOnTouchListener { _: View, e: MotionEvent ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    hx = p.x - e.rawX.toInt()
+                    hy = p.y - e.rawY.toInt()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    p.x = e.rawX.toInt() + hx
+                    p.y = e.rawY.toInt() + hy
+                    wm.updateViewLayout(v, p)
+                    true
+                }
+                else -> false
+            }
+        }
 
         val meter = FpsMeter(v.findViewById(R.id.tvFps))
         fps = meter
-        v.findViewById<Switch>(R.id.swFps).setOnCheckedChangeListener { _, on ->
+        v.findViewById<Switch>(R.id.swFps)?.setOnCheckedChangeListener { _, on ->
             if (on) meter.start() else meter.stop()
         }
 
         val tvCalib = v.findViewById<TextView>(R.id.tvCalib)
-        tvCalib.text = if (prefs.has("atk")) "Durum: kalibre edildi" else "Durum: yapilmadi"
+        tvCalib?.text = if (prefs.has("atk")) "Kalibrasyon: yapildi" else "Kalibrasyon: yapilmadi"
 
-        v.findViewById<Button>(R.id.btnCalib).setOnClickListener { _: View -> startCalibration(tvCalib) }
-        v.findViewById<Button>(R.id.btnTAtk).setOnClickListener { _: View -> testTap("atk") }
-        v.findViewById<Button>(R.id.btnTSup).setOnClickListener { _: View -> testTap("sup") }
-        v.findViewById<Button>(R.id.btnTJoy).setOnClickListener { _: View -> testTap("joy") }
-        v.findViewById<Button>(R.id.btnClose).setOnClickListener { _: View -> togglePanel() }
+        seek(v, R.id.seekCone, "aimCone", 12f, R.id.lbCone, "Koni")
+        seek(v, R.id.seekLen, "aimLen", 10f, R.id.lbLen, "Uzunluk")
+        seek(v, R.id.seekInt, "aimInterval", 380f, R.id.lbInt, "Atis araligi")
+        seek(v, R.id.seekLead, "aimLead", 0f, R.id.lbLead, "Lead")
+        seek(v, R.id.seekAmp, "dodgeAmp", 11f, R.id.lbAmp, "Genlik")
+        seek(v, R.id.seekDint, "dodgeInterval", 130f, R.id.lbDint, "Aralik")
+        seek(v, R.id.seekRad, "auraRadius", 9f, R.id.lbRad, "Yaricap")
+
+        v.findViewById<Switch>(R.id.swAim)?.setOnCheckedChangeListener { _, on ->
+            if (on) {
+                v.findViewById<Switch>(R.id.swAura)?.isChecked = false
+                Macros.startAim()
+            } else Macros.stop("aim")
+        }
+        v.findViewById<Switch>(R.id.swAura)?.setOnCheckedChangeListener { _, on ->
+            if (on) {
+                v.findViewById<Switch>(R.id.swAim)?.isChecked = false
+                Macros.startAura()
+            } else Macros.stop("aura")
+        }
+        v.findViewById<Switch>(R.id.swDodge)?.setOnCheckedChangeListener { _, on ->
+            if (on) Macros.startDodge() else Macros.stop("dodge")
+        }
+
+        v.findViewById<Button>(R.id.btnPreSniper)?.setOnClickListener { _: View ->
+            Macros.preset("sniper"); refresh(v)
+        }
+        v.findViewById<Button>(R.id.btnPreMid)?.setOnClickListener { _: View ->
+            Macros.preset("mid"); refresh(v)
+        }
+        v.findViewById<Button>(R.id.btnPreMelee)?.setOnClickListener { _: View ->
+            Macros.preset("melee"); refresh(v)
+        }
+        v.findViewById<Button>(R.id.btnJukeSoft)?.setOnClickListener { _: View ->
+            Macros.preset("soft"); refresh(v)
+        }
+        v.findViewById<Button>(R.id.btnJukeHard)?.setOnClickListener { _: View ->
+            Macros.preset("hard"); refresh(v)
+        }
+
+        v.findViewById<Button>(R.id.btnCalib)?.setOnClickListener { _: View ->
+            if (tvCalib != null) startCalibration(tvCalib)
+        }
+        v.findViewById<Button>(R.id.btnTAtk)?.setOnClickListener { _: View -> testTap("atk") }
+        v.findViewById<Button>(R.id.btnTSup)?.setOnClickListener { _: View -> testTap("sup") }
+        v.findViewById<Button>(R.id.btnTJoy)?.setOnClickListener { _: View -> testTap("joy") }
+        v.findViewById<Button>(R.id.btnStop)?.setOnClickListener { _: View -> Macros.stopAll() }
+        v.findViewById<Button>(R.id.btnClose)?.setOnClickListener { _: View -> togglePanel() }
 
         panel = v
         wm.addView(v, p)
+    }
+
+    private fun seek(v: View, id: Int, key: String, def: Float, labelId: Int, name: String) {
+        val sb = v.findViewById<SeekBar>(id) ?: return
+        val tv = v.findViewById<TextView>(labelId)
+        fun show(x: Int) { tv?.text = "$name: $x" }
+        sb.progress = prefs.f(key, def).toInt()
+        show(sb.progress)
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, x: Int, fromUser: Boolean) {
+                if (fromUser) { prefs.set(key, x.toFloat()); show(x) }
+            }
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
+    }
+
+    private fun refresh(v: View) {
+        val map = listOf(
+            Triple(R.id.seekCone, "aimCone", 12f),
+            Triple(R.id.seekLen, "aimLen", 10f),
+            Triple(R.id.seekInt, "aimInterval", 380f),
+            Triple(R.id.seekLead, "aimLead", 0f),
+            Triple(R.id.seekAmp, "dodgeAmp", 11f),
+            Triple(R.id.seekDint, "dodgeInterval", 130f),
+            Triple(R.id.seekRad, "auraRadius", 9f)
+        )
+        for (t in map) {
+            v.findViewById<SeekBar>(t.first)?.progress = prefs.f(t.second, t.third).toInt()
+        }
     }
 
     private fun testTap(key: String) {
@@ -166,7 +264,6 @@ class OverlayService : Service() {
         val (w, h) = screen()
         val pt = prefs.point(key, 0.5f, 0.5f, w, h)
         svc.tap(pt.x.toFloat(), pt.y.toFloat())
-        Toast.makeText(this, "Dokundu: ${pt.x}, ${pt.y}", Toast.LENGTH_SHORT).show()
     }
 
     private fun startCalibration(tvStatus: TextView) {
@@ -193,7 +290,7 @@ class OverlayService : Service() {
                     val c = calib
                     if (c != null) wm.removeView(c)
                     calib = null
-                    tvStatus.text = "Durum: kalibre edildi"
+                    tvStatus.text = "Kalibrasyon: yapildi"
                     Toast.makeText(this@OverlayService, "Kalibrasyon kaydedildi", Toast.LENGTH_LONG).show()
                 } else {
                     label.text = "${i + 1}/${STEPS.size} - ${STEPS[i].second} uzerine dokun"
@@ -215,6 +312,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        Macros.stopAll()
         val f = fab
         if (f != null) runCatching { wm.removeView(f) }
         val pn = panel
