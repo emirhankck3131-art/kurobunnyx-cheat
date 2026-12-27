@@ -226,10 +226,13 @@ class OverlayService : Service() {
             if (bold) typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(8), 0, dp(2))
         }
-        parent.addView(t, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        parent.addView(
+            t,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
     }
 
     private fun switchRow(parent: LinearLayout, text: String, key: String, change: (Boolean) -> Unit) {
@@ -240,10 +243,16 @@ class OverlayService : Service() {
             isChecked = runCatching { Macros.isOn(key) }.getOrDefault(false)
             setOnCheckedChangeListener { _, b -> runCatching { change(b) } }
         }
-        parent.addView(s, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(2); bottomMargin = dp(2) })
+        parent.addView(
+            s,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(2)
+                bottomMargin = dp(2)
+            }
+        )
     }
 
     private fun seekRow(parent: LinearLayout, name: String, key: String, def: Float, max: Int) {
@@ -251,10 +260,13 @@ class OverlayService : Service() {
             setTextColor(DIM)
             textSize = 11f
         }
-        parent.addView(lab, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        parent.addView(
+            lab,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
         val initial = runCatching { prefs.f(key, def).toInt() }.getOrDefault(def.toInt()).coerceIn(0, max)
         lab.text = "$name: $initial"
@@ -273,10 +285,15 @@ class OverlayService : Service() {
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         }
-        parent.addView(sb, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(4) })
+        parent.addView(
+            sb,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(4)
+            }
+        )
     }
 
     private fun smallButton(parent: LinearLayout, text: String, onClick: () -> Unit): Button {
@@ -289,10 +306,13 @@ class OverlayService : Service() {
             setPadding(dp(4), 0, dp(4), 0)
             setOnClickListener { runCatching { onClick() } }
         }
-        parent.addView(b, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
-            leftMargin = dp(2)
-            rightMargin = dp(2)
-        })
+        parent.addView(
+            b,
+            LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(2)
+            }
+        )
         return b
     }
 
@@ -306,13 +326,16 @@ class OverlayService : Service() {
             setPadding(dp(8), 0, dp(8), 0)
             setOnClickListener { runCatching { onClick() } }
         }
-        parent.addView(b, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(38)
-        ).apply {
-            topMargin = dp(4)
-            bottomMargin = dp(4)
-        })
+        parent.addView(
+            b,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(38)
+            ).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(4)
+            }
+        )
     }
 
     private fun buildPanel() {
@@ -333,12 +356,14 @@ class OverlayService : Service() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        scroller.addView(root, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT
-        ))
+        scroller.addView(
+            root,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
-        // Header
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -366,12 +391,22 @@ class OverlayService : Service() {
             setOnClickListener { togglePanel() }
         }
         header.addView(logo)
-        header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(
+            title,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        )
         header.addView(close, LinearLayout.LayoutParams(dp(44), dp(34)))
-        root.addView(header, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(
+            header,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
         label(root, "PERFORMANS", ACC, 11f, true)
         val fpsRow = LinearLayout(this).apply {
@@ -393,12 +428,22 @@ class OverlayService : Service() {
                 runCatching { if (on) meter.start() else meter.stop() }
             }
         }
-        fpsRow.addView(fpsSw, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        fpsRow.addView(
+            fpsSw,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        )
         fpsRow.addView(fpsTv)
-        root.addView(fpsRow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(
+            fpsRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
         label(root, "AIMBOT", ACC, 11f, true)
         switchRow(root, "Aimbot (sweep lock)", "aim") { on ->
@@ -408,10 +453,13 @@ class OverlayService : Service() {
         smallButton(aimPresets, "Keskin") { Macros.preset("sniper") }
         smallButton(aimPresets, "Orta") { Macros.preset("mid") }
         smallButton(aimPresets, "Yakin") { Macros.preset("melee") }
-        root.addView(aimPresets, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(
+            aimPresets,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
         seekRow(root, "Koni", "aimCone", 12f, 90)
         seekRow(root, "Uzunluk", "aimLen", 10f, 20)
         seekRow(root, "Atis araligi", "aimInterval", 380f, 900)
@@ -424,10 +472,13 @@ class OverlayService : Service() {
         val dodgePresets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         smallButton(dodgePresets, "Yumusak") { Macros.preset("soft") }
         smallButton(dodgePresets, "Sert") { Macros.preset("hard") }
-        root.addView(dodgePresets, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(
+            dodgePresets,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
         seekRow(root, "Genlik", "dodgeAmp", 11f, 25)
         seekRow(root, "Aralik", "dodgeInterval", 130f, 300)
 
@@ -447,20 +498,26 @@ class OverlayService : Service() {
             setTextColor(DIM)
             textSize = 11f
         }
-        root.addView(calibTv, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(
+            calibTv,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
         wideButton(root, "Kalibrasyonu baslat", Color.WHITE) { startCalibration(calibTv) }
 
         val testRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         smallButton(testRow, "Atis") { testTap("atk") }
         smallButton(testRow, "Super") { testTap("sup") }
         smallButton(testRow, "Joystick") { testTap("joy") }
-        root.addView(testRow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(
+            testRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
         wideButton(root, "Hepsini durdur", RED) { Macros.stopAll() }
         wideButton(root, "KAPAT", ACC) { togglePanel() }
@@ -528,25 +585,4 @@ class OverlayService : Service() {
                 val (w, h) = screen()
                 if (w > 0 && h > 0 && i < STEPS.size) {
                     prefs.save(STEPS[i].first, e.rawX / w, e.rawY / h)
-                }
-                i++
-                if (i >= STEPS.size) {
-                    safeRemoveView(calib)
-                    calib = null
-                    tvStatus.text = "Kalibrasyon: yapildi"
-                    Toast.makeText(this@OverlayService, "Kalibrasyon kaydedildi", Toast.LENGTH_LONG).show()
-                } else {
-                    labelTv.text = "${i + 1}/${STEPS.size} - ${STEPS[i].second} uzerine dokun"
-                }
-                return true
-            }
-        }
-        val frame = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#77000000"))
-            addView(catcher, FrameLayout.LayoutParams(-1, -1))
-            addView(labelTv)
-        }
-        calib = frame
-        wm.addView(frame, lp(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATC
+            
