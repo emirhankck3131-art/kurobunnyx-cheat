@@ -1,19 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="220dp" android:layout_height="wrap_content"
-    android:orientation="vertical"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="240dp" android:layout_height="wrap_content"
     android:background="#EE0B1016" android:padding="10dp">
 
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="BS MENU" android:textColor="#00FFA0"
-        android:textStyle="bold" android:textSize="16sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-    <TextView android:id="@+id/tvFps" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:text="-- fps" android:textColor="#FFF" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="BS MENU" android:textColor="#00FFA0"
+            android:textStyle="bold" android:textSize="16sp" />
 
-    <Switch android:id="@+id/swFps" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:text="FPS sayacı" android:textColor="#FFF" />
+        <TextView android:id="@+id/tvFps" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="-- fps" android:textColor="#FFF" />
 
-    <Button android:id="@+id/btnClose" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:text="Kapat" />
-</LinearLayout>
+        <Switch android:id="@+id/swFps" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="FPS sayaci" android:textColor="#FFF" />
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="KALIBRASYON" android:textColor="#00FFA0" android:textStyle="bold"
+            android:paddingTop="8dp" />
+
+        <TextView android:id="@+id/tvCalib" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="#AAA"
+            android:text="Durum: yapilmadi" />
+
+        <Button android:id="@+id/btnCalib" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Kalibrasyonu baslat" />
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Test (oyun arkada acikken)" android:textColor="#AAA" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button android:id="@+id/btnTAtk" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:textSize="11sp" android:text="Atis" />
+            <Button android:id="@+id/btnTSup" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:textSize="11sp" android:text="Super" />
+            <Button android:id="@+id/btnTJoy" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:textSize="11sp" android:text="Joystick" />
+        </LinearLayout>
+
+        <Button android:id="@+id/btnClose" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Kapat" />
+    </LinearLayout>
+</ScrollView>
