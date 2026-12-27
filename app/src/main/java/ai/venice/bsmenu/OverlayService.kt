@@ -136,7 +136,7 @@ class OverlayService : Service() {
 
         val meter = FpsMeter(v.findViewById(R.id.tvFps))
         fps = meter
-        v.findViewById<Switch>(R.id.swFps).setOnCheckedChangeListener { _: Switch, on: Boolean ->
+        v.findViewById<Switch>(R.id.swFps).setOnCheckedChangeListener { _, on ->
             if (on) meter.start() else meter.stop()
         }
 
@@ -181,7 +181,7 @@ class OverlayService : Service() {
             setTextColor(0xFFFFFFFF.toInt())
             textSize = 20f
             setPadding(48, 48, 48, 48)
-            text = "1/${STEPS.size} — ${STEPS[0].second} uzerine dokun"
+            text = "1/${STEPS.size} - ${STEPS[0].second} uzerine dokun"
         }
         val catcher = object : View(this) {
             override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -196,7 +196,7 @@ class OverlayService : Service() {
                     tvStatus.text = "Durum: kalibre edildi"
                     Toast.makeText(this@OverlayService, "Kalibrasyon kaydedildi", Toast.LENGTH_LONG).show()
                 } else {
-                    label.text = "${i + 1}/${STEPS.size} — ${STEPS[i].second} uzerine dokun"
+                    label.text = "${i + 1}/${STEPS.size} - ${STEPS[i].second} uzerine dokun"
                 }
                 return true
             }
